@@ -73,8 +73,4 @@ You need Rust 1.85 or later and Apple's Command Line Tools.
 cargo test                # run the tests
 ```
 
-To make a release, set the new version in `Cargo.toml`, `Cargo.lock` and `macos/Info.plist`, then run `./release.sh`. It builds for both kinds of Mac (`rustup target add aarch64-apple-darwin x86_64-apple-darwin`) and updates the formula. Upload the archive from `dist/` to a GitHub release with the tag `v<version>`, and push the formula.
-
-## Credits
-
-Inspired by [Ice](https://github.com/jordanbaird/Ice), [Stats](https://github.com/exelban/stats) and [KeepingYouAwake](https://github.com/newmarcel/KeepingYouAwake). Their code and artwork are not included.
+To make a release, set the new version in `Cargo.toml`, `Cargo.lock` and `macos/Info.plist`, push it, then push a tag such as `v0.8.0`. GitHub builds both Mac versions, publishes the release, and updates the Homebrew formula.

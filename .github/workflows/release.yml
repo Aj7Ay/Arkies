@@ -1,0 +1,41 @@
+# Push a tag such as v0.8.0 to build Arkies, publish the release, and point the
+# Homebrew formula at it.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    # The same macOS that Arkies is tested on.
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check that the tag matches the version
+        run: |
+          version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml)"
+          test "$GITHUB_REF_NAME" = "v$version"
+      - name: Build
+        run: |
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          ./release.sh
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/Arkies-*.tar.gz \
+            --title "Arkies ${GITHUB_REF_NAME#v}" --generate-notes
+      - name: Update the Homebrew formula
+        run: |
+          cp Formula/arkies.rb "$RUNNER_TEMP/arkies.rb"
+          git checkout -- Formula/arkies.rb
+          git fetch origin main
+          git checkout -B main FETCH_HEAD
+          cp "$RUNNER_TEMP/arkies.rb" Formula/arkies.rb
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git diff --quiet || git commit -am "Point the formula at $GITHUB_REF_NAME"
+          git push origin main
