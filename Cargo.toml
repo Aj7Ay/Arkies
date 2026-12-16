@@ -1,0 +1,10 @@
+[package]
+name = "arkies"
+version = "0.8.0"
+edition = "2021"
+rust-version = "1.85"
+publish = false
+
+[profile.release]
+strip = "debuginfo"
+panic = "abort"
