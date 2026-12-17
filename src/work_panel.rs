@@ -52,6 +52,11 @@ fn folder() -> Option<PathBuf> {
         .join("Library/Application Support/HYSN Internal App/prod/activity");
     Some(path)
 }
+/// The newest records, before Hysn moves them to the day file.
+fn pending(folder: &std::path::Path) -> Option<String> {
+    let file = folder.parent()?.join("pending/pending-current.jsonl");
+    std::fs::read_to_string(file).ok()
+}
 
 /// Is Hysn Internal set up on this Mac? Only then is the page offered.
 pub fn available() -> bool {
@@ -83,18 +88,20 @@ pub fn refresh() {
     let local_day = (now + offset).div_euclid(86_400);
     let day_start = local_day * 86_400 - offset;
     // Hysn names files by date, so a local day can span two of them.
-    let texts: Vec<String> = [local_day - 1, local_day]
+    let mut texts: Vec<String> = [local_day - 1, local_day]
         .iter()
         .filter_map(|day| {
             std::fs::read_to_string(folder.join(format!("records-{}.jsonl", date_of(*day)))).ok()
         })
         .collect();
+    let missing = texts.is_empty();
+    texts.extend(pending(&folder));
     let refs: Vec<&str> = texts.iter().map(String::as_str).collect();
     let shown = Shown {
         today: today(&refs, day_start),
         offset,
         updated: Some(now),
-        missing: texts.is_empty(),
+        missing,
         off: false,
     };
     SHOWN.replace(shown);

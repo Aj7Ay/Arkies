@@ -571,7 +571,18 @@ pub(super) unsafe fn install(ui: Ui, available: bool) -> Result<(), &'static str
             work_panel::BAR_TAG,
         );
         let work = plain(work_page, theme::WORK_VIEW, rect(LEFT, 160., INNER, 300.));
-        let work_note = note(work_page, rect(LEFT - 2., 466., INNER, 52.), c"");
+        let work_note = note(work_page, rect(LEFT - 2., 466., INNER - 120., 52.), c"");
+        button(
+            ui,
+            work_page,
+            rect(LEFT + INNER - 100., 470., 100., 32.),
+            Button {
+                kind: theme::SECONDARY,
+                title: c"Refresh",
+                action: c"workTick:",
+                tag: 0,
+            },
+        );
 
         // System Stats
         heading(
@@ -765,7 +776,7 @@ pub(super) unsafe fn install(ui: Ui, available: bool) -> Result<(), &'static str
         WINDOW.set(Some(w));
         if has_work {
             // Repeats for the life of the app; it reads nothing while Work Time is off.
-            super::start_timer(60.0, ui.target, c"workTick:", true);
+            super::start_timer(30.0, ui.target, c"workTick:", true);
         }
         select_page(w, 0);
         show_awake_options(w);
@@ -904,7 +915,7 @@ unsafe fn update_work(w: Controls) {
         string(
             w.work_note,
             &format!(
-                "Updated {updated}; this page checks again every minute. Hysn works out productivity on its own server, so it is not here. Active share is Arkies\u{2019}s own measure: active time out of the time from your first to your last activity today."
+                "Updated {updated}, and every 30 seconds. Hysn works out productivity on its own server, so it is not here. Active share is Arkies\u{2019}s own measure: active time out of your working day."
             ),
         );
     }
@@ -919,7 +930,7 @@ pub(super) extern "C" fn open_work(target: Id, cmd: Sel, sender: Id) {
         }
     }
 }
-/// Every minute: new numbers for the menu bar item and the open page.
+/// Every 30 seconds, and from Refresh: new numbers for the menu bar and the page.
 pub(super) extern "C" fn work_tick(_: Id, _: Sel, _: Id) {
     work_panel::refresh();
     work_changed();

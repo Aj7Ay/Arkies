@@ -10,8 +10,8 @@ permissions:
 
 jobs:
   release:
-    # The same macOS that Arkies is tested on.
-    runs-on: macos-26
+    # macOS 26 runners are often busy; macOS 15 builds the same app.
+    runs-on: macos-15
     steps:
       # actions/checkout cannot read a tag in a SHA-256 repository.
       - name: Get the code

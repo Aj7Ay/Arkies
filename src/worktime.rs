@@ -90,8 +90,11 @@ pub fn today(files: &[&str], day_start: i64) -> Today {
 }
 
 fn spans_in_line(line: &str) -> Vec<Span> {
-    let Some(Json::List(items)) = Parser::new(line).value() else {
-        return Vec::new();
+    // Day files hold a list per line; Hysn's pending file holds one record.
+    let items = match Parser::new(line).value() {
+        Some(Json::List(items)) => items,
+        Some(record @ Json::Object(_)) => vec![record],
+        _ => return Vec::new(),
     };
     items
         .iter()
@@ -379,7 +382,9 @@ mod tests {
             span("2026-12-17T10:30:00Z", 1800, "active", 20, "Mail"),
             span("2026-12-17T11:00:00Z", 600, "active", 100, "[Agent offline]"),
         );
-        let text = format!("{line1}\n{line2}\nnot json\n");
+        // The pending file repeats the last record, one per line.
+        let pending = span("2026-12-17T11:00:00Z", 600, "active", 100, "[Agent offline]");
+        let text = format!("{line1}\n{line2}\nnot json\n{pending}\n");
         // The same file read twice must not count twice.
         let t = today(&[&text, &text], DAY);
         assert_eq!(t.work_seconds, 6000);
