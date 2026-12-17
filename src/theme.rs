@@ -2,7 +2,7 @@
 //! Buttons stay real NSButtons, so keyboard and VoiceOver still work.
 #![deny(unsafe_op_in_unsafe_fn)]
 use super::{
-    apps, class, class_addMethod,
+    apps, class, work_panel, class_addMethod,
     draw::{rect, Canvas, Color, MEDIUM, REGULAR, SEMIBOLD},
     flag, load_icon, objc_allocateClassPair, objc_msgSend, objc_registerClassPair, rect_of,
     selector, stats_items, system_panel, text, Id, ObjcBool, Point, Rect, Sel, Size, NIL,
@@ -38,6 +38,7 @@ pub const SWITCH: &CStr = c"ArkiesSwitch";
 pub const CHIP: &CStr = c"ArkiesChip";
 pub const ICON_TILE: &CStr = c"ArkiesIconTile";
 pub const STAT_TILE: &CStr = c"ArkiesStatTile";
+pub const WORK_VIEW: &CStr = c"ArkiesWorkView";
 pub const APP_TILE: &CStr = c"ArkiesAppTile";
 pub const NAV: &CStr = c"ArkiesNav";
 pub const PRIMARY: &CStr = c"ArkiesPrimary";
@@ -73,12 +74,13 @@ pub unsafe fn install() -> Result<(), &'static str> {
     let bool_types = c"B@:";
     #[cfg(target_arch = "x86_64")]
     let bool_types = c"c@:";
-    let kinds: [(&CStr, &CStr, Option<Draw>); 10] = [
+    let kinds: [(&CStr, &CStr, Option<Draw>); 11] = [
         (SWITCH, c"NSButton", Some(draw_switch)),
         (CHIP, c"NSButton", Some(draw_chip)),
         (ICON_TILE, c"NSButton", Some(draw_icon_tile)),
         (STAT_TILE, c"NSButton", Some(draw_stat_tile)),
         (APP_TILE, c"NSButton", Some(draw_app_tile)),
+        (WORK_VIEW, c"NSView", Some(draw_work)),
         (NAV, c"NSButton", Some(draw_nav)),
         (PRIMARY, c"NSButton", Some(draw_primary)),
         (SECONDARY, c"NSButton", Some(draw_secondary)),
@@ -411,6 +413,76 @@ extern "C" fn draw_stat_tile(view: Id, _: Sel, _: Rect) {
         }
     });
     look.focus_ring(8.0);
+}
+
+/// Today's work numbers, as cards and a list of apps.
+extern "C" fn draw_work(view: Id, _: Sel, _: Rect) {
+    use arkies::worktime::duration;
+    const GAP: f64 = 10.0;
+    const CARD: f64 = 88.0;
+    const ROW: f64 = 32.0;
+    let width = unsafe { rect_of(view, c"bounds").size.width };
+    work_panel::with(|w| {
+        let t = &w.today;
+        if w.off || w.missing || t.first.is_none() {
+            let message = if w.off {
+                "Work Time is off. Turn it on to read today\u{2019}s numbers."
+            } else if w.missing {
+                "Hysn Internal has not written any activity yet."
+            } else {
+                "No activity from Hysn Internal yet today."
+            };
+            C.fill(rect(0., 0., width, CARD), 8., RAISED);
+            C.text_center((width / 2., CARD / 2. - 9.), message, (13., MEDIUM), QUIET);
+            return;
+        }
+        let since = t.first.map(|f| format!("Since {}", work_panel::clock(f, w.offset)));
+        let percent = |share: Option<f64>| share.map_or("\u{2013}".into(), |s| format!("{:.0}%", s * 100.));
+        let cards = [
+            ("Work time", duration(t.work_seconds), since.unwrap_or_default(), None),
+            (
+                "Activity score",
+                t.score.map_or("\u{2013}".into(), |s| format!("{s:.0}")),
+                "Average, out of 100".into(),
+                t.score.map(|s| s / 100.),
+            ),
+            (
+                "Active share",
+                percent(t.active_share),
+                "Arkies\u{2019}s estimate".into(),
+                t.active_share,
+            ),
+            ("Breaks", duration(t.break_seconds), "Idle or screen locked".into(), None),
+        ];
+        let each = (width - GAP * 3.) / 4.;
+        for (i, (title, value, detail, level)) in cards.into_iter().enumerate() {
+            let x = i as f64 * (each + GAP);
+            C.fill(rect(x, 0., each, CARD), 8., RAISED);
+            C.text((x + 14., 12.), title, (12., SEMIBOLD), QUIET);
+            C.text((x + 14., 32.), &value, (20., SEMIBOLD), TEXT);
+            C.text((x + 14., 62.), &detail, (11., REGULAR), QUIET);
+            if let Some(level) = level {
+                let track = rect(x + 14., CARD - 8., each - 28., 3.);
+                C.fill(track, 1.5, EDGE);
+                let filled = (each - 28.) * level.clamp(0., 1.);
+                C.fill(rect(x + 14., CARD - 8., filled, 3.), 1.5, BRIGHT_RED);
+            }
+        }
+        let top = CARD + 26.;
+        C.text((0., top), "Most used apps today", (13., SEMIBOLD), TEXT);
+        let longest = t.apps.first().map_or(1, |(_, s)| (*s).max(1)) as f64;
+        for (i, (name, seconds)) in t.apps.iter().enumerate() {
+            let y = top + 28. + i as f64 * ROW;
+            C.text((0., y), name, (13., MEDIUM), TEXT);
+            C.text_right((width, y), &duration(*seconds), (13., MEDIUM), QUIET);
+            C.fill(rect(0., y + 21., width, 4.), 2., RAISED);
+            let filled = width * (*seconds as f64 / longest);
+            C.fill(rect(0., y + 21., filled.max(4.), 4.), 2., RED);
+        }
+        if t.apps.is_empty() {
+            C.text((0., top + 28.), "No app names recorded today.", (12., REGULAR), QUIET);
+        }
+    });
 }
 
 /// The night scene behind the window: sidebar, searchlight and skyline.

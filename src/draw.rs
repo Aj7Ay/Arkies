@@ -100,6 +100,16 @@ impl Canvas {
         }
     }
 
+    /// How wide the text is drawn.
+    pub fn width(self, value: &str, font: (f64, f64)) -> f64 {
+        let Ok(value) = CString::new(value) else {
+            return 0.0;
+        };
+        unsafe {
+            let style = Self::styled(font.0, font.1, self.color(Color::Ink(1.0), 1.0));
+            send!(text(&value), c"sizeWithAttributes:" => Size, style => Id).width
+        }
+    }
     pub fn text(self, at: (f64, f64), value: &str, font: (f64, f64), color: Color) {
         self.place(at, value, font, color, 0.0);
     }

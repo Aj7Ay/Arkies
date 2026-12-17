@@ -2,7 +2,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 
 use super::{
-    add_item, apps, class,
+    add_item, apps, class, work_panel,
     draw::rect,
     flag, objc_msgSend, selector, system_panel, text,
     theme::{self, HEIGHT, QUIET, SIDEBAR, TEXT},
@@ -20,6 +20,7 @@ const INNER: f64 = WIDTH - SIDEBAR - 2.0 * LEFT;
 /// Rows in the app list. The menu shows any others.
 const ITEMS: usize = 12;
 const ITEMS_PAGE: usize = 1;
+const WORK_PAGE: usize = 2;
 const MODE_TAG: isize = 800;
 const DURATION_TAG: isize = 810;
 
@@ -82,8 +83,8 @@ pub(super) extern "C" fn change_login(_: Id, _: Sel, sender: Id) {
 struct Controls {
     app: Id,
     window: Id,
-    nav: [Id; 5],
-    pages: [Id; 5],
+    nav: [Id; 6],
+    pages: [Id; 6],
     organizer: Id,
     organizer_status: Id,
     toggle: Id,
@@ -101,6 +102,10 @@ struct Controls {
     awake_button: Id,
     login: Id,
     login_note: Id,
+    work: Id,
+    work_note: Id,
+    work_switch: Id,
+    work_bar: Id,
     items: [Id; ITEMS],
     items_status: Id,
     allow: [Id; 4],
@@ -307,11 +312,14 @@ pub(super) unsafe fn install(ui: Ui, available: bool) -> Result<(), &'static str
         let content = send!(window, c"contentView" => Id);
         let scene = plain(content, theme::BACKDROP, rect(0., 0., WIDTH, HEIGHT));
 
+        // Work Time is offered only where Hysn Internal keeps its files.
+        let has_work = work_panel::available();
         let mut y = 160.0;
         let mut index = 0;
         let nav = [
             c"Arkies",
             c"App Icons",
+            c"Work Time",
             c"System Stats",
             c"Keep Awake",
             c"General",
@@ -331,18 +339,22 @@ pub(super) unsafe fn install(ui: Ui, available: bool) -> Result<(), &'static str
                     tag,
                 },
             );
-            y += 38.0;
+            if index == WORK_PAGE as isize && !has_work {
+                send!(b, c"setHidden:" => (), flag(true) => ObjcBool);
+            } else {
+                y += 38.0;
+            }
             index += 1;
             b
         });
-        let pages: [Id; 5] = std::array::from_fn(|_| {
+        let pages: [Id; 6] = std::array::from_fn(|_| {
             plain(
                 scene,
                 theme::PAGE,
                 rect(SIDEBAR, 0., WIDTH - SIDEBAR, HEIGHT),
             )
         });
-        let [bar, list, stat, wake, general] = pages;
+        let [bar, list, work_page, stat, wake, general] = pages;
 
         // Arkies: the menu bar icons
         heading(
@@ -536,6 +548,31 @@ pub(super) unsafe fn install(ui: Ui, available: bool) -> Result<(), &'static str
             },
         );
 
+        // Work Time
+        heading(
+            work_page,
+            c"Work Time",
+            c"Today, from Hysn Internal on this Mac. No sign-in is used.",
+        );
+        let work_switch = feature_switch(
+            ui,
+            work_page,
+            c"Work Time",
+            c"workChoice:",
+            work_panel::ON_TAG,
+        );
+        let (work_bar, _) = switch_row(
+            ui,
+            work_page,
+            104.,
+            c"Show in the menu bar",
+            c"Show today\u{2019}s work time with the icons inside Arkies.",
+            c"workChoice:",
+            work_panel::BAR_TAG,
+        );
+        let work = plain(work_page, theme::WORK_VIEW, rect(LEFT, 160., INNER, 300.));
+        let work_note = note(work_page, rect(LEFT - 2., 466., INNER, 52.), c"");
+
         // System Stats
         heading(
             stat,
@@ -715,6 +752,10 @@ pub(super) unsafe fn install(ui: Ui, available: bool) -> Result<(), &'static str
             awake_button,
             login,
             login_note,
+            work,
+            work_note,
+            work_switch,
+            work_bar,
             items,
             items_status,
             allow,
@@ -722,6 +763,10 @@ pub(super) unsafe fn install(ui: Ui, available: bool) -> Result<(), &'static str
             available,
         };
         WINDOW.set(Some(w));
+        if has_work {
+            // Repeats for the life of the app; it reads nothing while Work Time is off.
+            super::start_timer(60.0, ui.target, c"workTick:", true);
+        }
         select_page(w, 0);
         show_awake_options(w);
         send!(window, c"recalculateKeyViewLoop" => ());
@@ -757,6 +802,7 @@ pub(super) extern "C" fn show_page(_: Id, _: Sel, sender: Id) {
             let tag = send!(sender, c"tag" => isize);
             select_page(w, usize::try_from(tag).unwrap_or(0));
             apps::scan();
+            update_work(w);
         }
     }
 }
@@ -830,6 +876,58 @@ pub(super) unsafe fn render(v: View) {
         let (y, height) = if two_lines { (103., 34.) } else { (112., 18.) };
         let frame = rect(LEFT + 146., y, INNER - 146., height);
         send!(w.organizer_status, c"setFrame:" => (), frame => Rect);
+    }
+}
+
+/// Reads Hysn's files again while the Work Time page is in view.
+unsafe fn update_work(w: Controls) {
+    unsafe {
+        let shown = send!(w.pages[WORK_PAGE], c"isHidden" => ObjcBool) == flag(false);
+        if !shown || !is_visible() || !work_panel::available() {
+            return;
+        }
+        let on = work_panel::is_on();
+        set(w.work_switch, on, true);
+        set(w.work_bar, on && work_panel::in_bar(), on);
+        work_panel::refresh();
+        work_panel::redraw(w.work);
+        if !on {
+            string(
+                w.work_note,
+                "While Work Time is off, Arkies does not read Hysn\u{2019}s files.",
+            );
+            return;
+        }
+        let updated = work_panel::with(|s| {
+            s.updated.map(|t| work_panel::clock(t, s.offset)).unwrap_or_default()
+        });
+        string(
+            w.work_note,
+            &format!(
+                "Updated {updated}; this page checks again every minute. Hysn works out productivity on its own server, so it is not here. Active share is Arkies\u{2019}s own measure: active time out of the time from your first to your last activity today."
+            ),
+        );
+    }
+}
+/// Opens the window on the Work Time page, from the Arkies menu.
+pub(super) extern "C" fn open_work(target: Id, cmd: Sel, sender: Id) {
+    open(target, cmd, sender);
+    if let Some(w) = WINDOW.get() {
+        unsafe {
+            select_page(w, WORK_PAGE);
+            update_work(w);
+        }
+    }
+}
+/// Every minute: new numbers for the menu bar item and the open page.
+pub(super) extern "C" fn work_tick(_: Id, _: Sel, _: Id) {
+    work_panel::refresh();
+    work_changed();
+}
+/// Shows the current switches and numbers, if the page is in view.
+pub(super) fn work_changed() {
+    if let Some(w) = WINDOW.get() {
+        unsafe { update_work(w) };
     }
 }
 
@@ -946,6 +1044,7 @@ pub(super) extern "C" fn open(_: Id, _: Sel, _: Id) {
         unsafe {
             show_login_state(w);
             apps::scan();
+            update_work(w);
             // A menu bar app is not active by itself, so ask to come forward.
             send!(w.app, c"activateIgnoringOtherApps:" => (), flag(true) => ObjcBool);
             send!(w.window, c"deminiaturize:" => (), NIL => Id);

@@ -58,6 +58,12 @@ Readings refresh every 2 seconds and stay in memory. Top processes lists only yo
 
 Turn it on in **Keep Awake**, choose **Mac only** or **Mac and display**, pick a time, and choose **Start**. It does not stop the Mac from sleeping when you close the lid, and it stops at 15% battery when unplugged.
 
+## Work Time
+
+If Hysn Internal is installed, Arkies adds a Work Time page. It shows today's work time, activity score, breaks, an estimate of your active share, and the apps you used most. Arkies reads these numbers from the files that Hysn Internal keeps on your Mac. It does not sign in and sends nothing. It reads only times, scores and app names, not window titles or web addresses.
+
+Turn on **Show in the menu bar** to see today's work time with the icons inside Arkies. Turn Work Time off and Arkies does not read Hysn's files. On a Mac without Hysn Internal, the page does not appear.
+
 ## Compatibility
 
 Arkies is built for Apple Silicon (macOS 11 or later) and Intel (macOS 10.13 or later). It has been tested only on macOS 26.7 on Apple Silicon. On macOS 27 or later, stats and Keep Awake are available but hiding icons is not, because macOS changed how the menu bar works.

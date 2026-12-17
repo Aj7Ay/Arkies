@@ -132,6 +132,9 @@ mod system_panel;
 #[path = "theme.rs"]
 mod theme;
 
+#[path = "work_panel.rs"]
+mod work_panel;
+
 #[path = "window.rs"]
 mod window;
 
@@ -983,6 +986,10 @@ unsafe fn register_target() -> Result<Id, &'static str> {
             (c"startMove:", apps::start_move),
             (c"allowAccess:", apps::allow),
             (c"checkAccess:", apps::check_access),
+            (c"workTick:", window::work_tick),
+            (c"openWorkTime:", window::open_work),
+            (c"workClick:", work_panel::click),
+            (c"workChoice:", work_panel::choice),
             (c"changeHover:", change_hover),
             (c"changeLogin:", window::change_login),
             (c"styleChoice:", style),
@@ -1182,6 +1189,7 @@ unsafe fn run_in_pool() -> Result<(), &'static str> {
         });
         stats_items::install(target)?;
         stats_items::sync(ui);
+        work_panel::sync(ui);
         window::install(ui, available)?;
         arrange::install(ui);
         watch_mouse(hover);

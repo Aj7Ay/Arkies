@@ -162,7 +162,7 @@ fn draw_segment(c: Canvas, module: Module, p: &Panel, mut x: f64) {
 }
 
 /// Does this view sit on a dark background? The menu bar follows the wallpaper.
-unsafe fn is_dark(view: Id) -> bool {
+pub(super) unsafe fn is_dark(view: Id) -> bool {
     unsafe {
         if send!(view, c"respondsToSelector:" => ObjcBool, selector(c"effectiveAppearance") => Sel)
             != flag(true)
@@ -176,7 +176,7 @@ unsafe fn is_dark(view: Id) -> bool {
     }
 }
 
-unsafe fn picture(size: Size, draw: impl FnOnce()) -> Id {
+pub(super) unsafe fn picture(size: Size, draw: impl FnOnce()) -> Id {
     unsafe {
         let image = send!(class(c"NSImage"), c"alloc" => Id);
         let image = send!(image, c"initWithSize:" => Id, size => Size);

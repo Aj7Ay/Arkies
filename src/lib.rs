@@ -1,6 +1,7 @@
 //! Layout state only. Native callbacks and Apple APIs live in macos.rs.
 pub mod appearance;
 pub mod system;
+pub mod worktime;
 
 /// While icons show, the divider takes one point; see remove_padding in macos.rs.
 pub const DIVIDER_WIDTH: f64 = 0.0;
