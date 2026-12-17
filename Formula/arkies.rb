@@ -1,8 +1,8 @@
 class Arkies < Formula
   desc "Menu bar organizer with system stats and a keep-awake timer"
   homepage "https://github.com/Aj7Ay/Arkies"
-  url "https://github.com/Aj7Ay/Arkies/releases/download/v0.8.0/Arkies-0.8.0.tar.gz"
-  sha256 "37e6db231f06cac5b0c33c01a7a56283003eafc95731673ac535810fd87387c1"
+  url "https://github.com/Aj7Ay/Arkies/releases/download/v0.9.1/Arkies-0.9.1.tar.gz"
+  sha256 "1a3cece97ad4722ac18c3d508887c882bd53d2d6a4b88f839f87cd46d995681f"
 
   depends_on :macos
 
